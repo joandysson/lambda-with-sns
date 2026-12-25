@@ -5,21 +5,17 @@ if ! command -v aws >/dev/null 2>&1; then
     exit 1
 fi
 
-if [ ! -f function.zip ]; then
-    printf 'You need to create a function.zip with all project files before you can run this script\n'
-    read -p 'Would you like to create a function.zip? (y/n) ' -n 1 -r
-    if ! [[ $REPLY =~ ^[Yy]$ ]]; then
-        print 'is not possible to continue without a function.zip'
+# Build from the audited lockfile every time; never reuse a stale archive.
+for tool in npm zip; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "$tool is not installed" >&2
         exit 1
     fi
+done
 
-    if ! command -v zip &> /dev/null; then
-        printf 'You need to install zip'
-        exit 1
-    fi
-
-    zip -r function.zip . > /dev/null
-fi
+npm ci --omit=dev || exit 1
+rm -f function.zip
+zip -rq function.zip index.js elastic package.json package-lock.json node_modules || exit 1
 
 printf 'Creating the SNS topic\n'
 aws --no-cli-pager --endpoint-url=http://0.0.0.0:4566 sns create-topic --name events-topic
